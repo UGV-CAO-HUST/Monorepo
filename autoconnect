@@ -1,0 +1,210 @@
+#!/bin/bash
+# =============================================================================
+# wifi-failover.sh  -  Orange Pi (RTL8821CE) + NetworkManager
+#
+#  - Khi khởi động: chỉ kết nối vào WiFi chỉ định (không cần có Internet).
+#  - Sau TIMEOUT giây (mặc định 120) mà không thấy WiFi / kết nối lỗi
+#    => chuyển sang chế độ Access Point.
+#
+#  Cài đặt:   sudo ./wifi-failover.sh install
+#  Gỡ bỏ:     sudo ./wifi-failover.sh uninstall
+#  Chạy tay:  sudo ./wifi-failover.sh run
+# =============================================================================
+
+# ============================ CẤU HÌNH =======================================
+WIFI_SSID="TenWifiCuaBan"        # WiFi cần kết nối
+WIFI_PASS="MatKhauWifi"          # để trống nếu WiFi không có mật khẩu
+WIFI_HIDDEN="no"                 # "yes" nếu WiFi ẩn SSID
+
+AP_SSID="OrangePi-AP"            # tên WiFi phát ra ở chế độ AP
+AP_PASS="12345678"               # tối thiểu 8 ký tự
+AP_IP="192.168.4.1/24"           # IP của Orange Pi ở chế độ AP (có DHCP cho client)
+AP_BAND="bg"                     # bg = 2.4GHz, a = 5GHz
+AP_CHANNEL="6"
+
+TIMEOUT=120                      # số giây chờ kết nối WiFi trước khi chuyển AP
+IFACE=""                         # để trống = tự dò card WiFi (wlan0...)
+# =============================================================================
+
+STA_CON="auto-sta-wifi"
+AP_CON="auto-fallback-ap"
+SCRIPT_DST="/usr/local/bin/wifi-failover.sh"
+SERVICE_FILE="/etc/systemd/system/wifi-failover.service"
+
+log() { echo "[wifi-failover] $*"; }
+
+# ----------------------------- Cài đặt service -------------------------------
+do_install() {
+    [[ $EUID -eq 0 ]] || { echo "Hãy chạy bằng sudo."; exit 1; }
+    command -v nmcli >/dev/null || { echo "Không tìm thấy NetworkManager (nmcli). Cài: sudo apt install network-manager"; exit 1; }
+
+    install -m 755 "$(readlink -f "$0")" "$SCRIPT_DST"
+
+    cat > "$SERVICE_FILE" <<EOF
+[Unit]
+Description=Ket noi WiFi chi dinh, that bai thi chuyen sang Access Point
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=$SCRIPT_DST run
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    systemctl daemon-reload
+    systemctl enable wifi-failover.service
+    echo "Đã cài xong. Khởi động lại để thử:  sudo reboot"
+    echo "Xem log:  journalctl -u wifi-failover -b"
+    echo "Sửa cấu hình:  sudo nano $SCRIPT_DST"
+}
+
+do_uninstall() {
+    [[ $EUID -eq 0 ]] || { echo "Hãy chạy bằng sudo."; exit 1; }
+    systemctl disable --now wifi-failover.service 2>/dev/null
+    rm -f "$SERVICE_FILE" "$SCRIPT_DST"
+    nmcli con delete "$STA_CON" 2>/dev/null
+    nmcli con delete "$AP_CON" 2>/dev/null
+    systemctl daemon-reload
+    echo "Đã gỡ bỏ."
+}
+
+# ------------------------------ Hàm hỗ trợ -----------------------------------
+wait_for_nm() {
+    for _ in $(seq 1 60); do
+        nmcli general status >/dev/null 2>&1 && return 0
+        sleep 1
+    done
+    return 1
+}
+
+detect_iface() {
+    [[ -n "$IFACE" ]] && { echo "$IFACE"; return; }
+    # Chờ driver nạp xong và NM nhận card WiFi (tối đa 60s)
+    for _ in $(seq 1 60); do
+        local dev
+        dev=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1; exit}')
+        [[ -n "$dev" ]] && { echo "$dev"; return; }
+        sleep 1
+    done
+}
+
+is_connected_to_target() {
+    local state conn
+    state=$(nmcli -g GENERAL.STATE dev show "$IFACE" 2>/dev/null)
+    conn=$(nmcli -g GENERAL.CONNECTION dev show "$IFACE" 2>/dev/null)
+    [[ "$state" == 100* && "$conn" == "$STA_CON" ]]
+}
+
+ssid_visible() {
+    local esc=${WIFI_SSID//:/\\:}   # nmcli -t escape dấu ':'
+    nmcli -t -f SSID dev wifi list ifname "$IFACE" 2>/dev/null | grep -Fxq -- "$esc"
+}
+
+# Chỉ dùng WiFi chỉ định: tắt tự động kết nối của mọi profile WiFi khác
+disable_other_wifi_profiles() {
+    nmcli -t -f UUID,TYPE,NAME con show | while IFS=: read -r uuid type name; do
+        [[ "$type" == "802-11-wireless" ]] || continue
+        [[ "$name" == "$STA_CON" || "$name" == "$AP_CON" ]] && continue
+        nmcli con modify "$uuid" connection.autoconnect no 2>/dev/null
+    done
+}
+
+create_sta_profile() {
+    nmcli con delete "$STA_CON" >/dev/null 2>&1
+    local args=(
+        type wifi ifname "$IFACE" con-name "$STA_CON" ssid "$WIFI_SSID"
+        connection.autoconnect yes connection.autoconnect-priority 100
+        connection.autoconnect-retries 0
+        802-11-wireless.hidden "$WIFI_HIDDEN"
+        802-11-wireless.powersave 2
+        ipv4.method auto ipv6.method ignore
+    )
+    if [[ -n "$WIFI_PASS" ]]; then
+        args+=(wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$WIFI_PASS")
+    fi
+    nmcli con add "${args[@]}" >/dev/null
+}
+
+start_ap() {
+    log "Chuyển sang chế độ Access Point: SSID=$AP_SSID, IP=$AP_IP"
+    nmcli con down "$STA_CON" >/dev/null 2>&1
+    nmcli con delete "$AP_CON" >/dev/null 2>&1
+    nmcli con add type wifi ifname "$IFACE" con-name "$AP_CON" ssid "$AP_SSID" \
+        connection.autoconnect no \
+        802-11-wireless.mode ap \
+        802-11-wireless.band "$AP_BAND" \
+        802-11-wireless.channel "$AP_CHANNEL" \
+        802-11-wireless.powersave 2 \
+        ipv4.method shared ipv4.addresses "$AP_IP" \
+        ipv6.method ignore \
+        wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$AP_PASS" \
+        wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp >/dev/null
+
+    if nmcli -w 30 con up "$AP_CON" ifname "$IFACE"; then
+        log "AP đã chạy. Kết nối vào '$AP_SSID' rồi SSH tới ${AP_IP%/*}"
+    else
+        log "LỖI: không bật được AP. Kiểm tra: iw list | grep -A10 'Supported interface modes'"
+        return 1
+    fi
+}
+
+# --------------------------------- Chạy chính --------------------------------
+do_run() {
+    wait_for_nm || { log "NetworkManager không sẵn sàng"; exit 1; }
+
+    rfkill unblock wifi 2>/dev/null
+    nmcli radio wifi on
+
+    IFACE=$(detect_iface)
+    if [[ -z "$IFACE" ]]; then
+        log "Không tìm thấy card WiFi (kiểm tra driver RTL8821CE)."
+        exit 1
+    fi
+    log "Dùng interface: $IFACE"
+
+    disable_other_wifi_profiles
+    create_sta_profile
+
+    local deadline=$((SECONDS + TIMEOUT))
+    log "Đang kết nối tới '$WIFI_SSID' (tối đa ${TIMEOUT}s)..."
+
+    while (( SECONDS < deadline )); do
+        # Đã kết nối sẵn (do NM tự autoconnect)?
+        if is_connected_to_target; then
+            log "Đã kết nối '$WIFI_SSID' (không kiểm tra Internet)."
+            exit 0
+        fi
+
+        nmcli dev wifi rescan ifname "$IFACE" >/dev/null 2>&1
+        sleep 4
+
+        if [[ "$WIFI_HIDDEN" == "yes" ]] || ssid_visible; then
+            local remain=$((deadline - SECONDS))
+            (( remain < 5 )) && remain=5
+            (( remain > 25 )) && remain=25
+            if nmcli -w "$remain" con up "$STA_CON" ifname "$IFACE" >/dev/null 2>&1 \
+               && is_connected_to_target; then
+                log "Kết nối thành công '$WIFI_SSID'."
+                exit 0
+            fi
+            log "Kết nối thất bại, thử lại..."
+        else
+            log "Chưa thấy '$WIFI_SSID', quét lại..."
+        fi
+        sleep 2
+    done
+
+    log "Hết ${TIMEOUT}s không kết nối được WiFi."
+    start_ap
+}
+
+case "$1" in
+    install)   do_install ;;
+    uninstall) do_uninstall ;;
+    run)       do_run ;;
+    *) echo "Dùng: $0 {install|uninstall|run}"; exit 1 ;;
+esac
