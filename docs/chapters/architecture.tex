@@ -1,0 +1,19 @@
+\section{System architecture}
+The BMI088 supplies accelerometer and gyroscope measurements over SPI1. The STM32H750 owns sensor acquisition, startup bias estimation, timestamping and publication. The SBC runs the Jazzy micro-ROS Agent. A remote Python process subscribes directly to the DDS topic and presents both vectors.
+
+\begin{center}
+\begin{tabular}{lll}
+\textbf{Boundary} & \textbf{Interface} & \textbf{Cadence or policy}\\
+Sensor to MCU & Two chip selects on SPI1 & Poll at 200 Hz\\
+Acquisition to publisher & One overwrite queue & Latest complete sample\\
+MCU to SBC & Framed XRCE over USB CDC & Publish at 50 Hz\\
+SBC to remote & DDS sensor-data QoS & Best effort, depth five\\
+Buffer to panel & Locked snapshot & Draw at 30 Hz\\
+\end{tabular}
+\end{center}
+
+The existing sensor driver retains its independent raw and calibrated read APIs. One FreeRTOS task reads both sensor blocks and records a scheduler tick after the second transfer. It computes calibration corrections and overwrites a single queue entry containing raw counts, corrected values and the acquisition tick. The communication task copies an entry before serializing. The USB device task services transfer completions independently. Partial SPI transfers do not replace the previous entry. Publication skips duplicates and samples older than 100 ms.
+
+The MCU checks both sensor IDs during calibration and acquisition because SPI can complete a transfer even when the peripheral is absent. On a failed runtime check the acquisition task retries sensor configuration and retains the biases measured at startup.
+
+The dedicated PlatformIO telemetry image excludes the actuator module. A second build, the link probe, creates the ROS graph entities without starting sensor acquisition. This allows the operator to inspect endpoint discovery even with the BMI088 disconnected.
