@@ -221,8 +221,22 @@ Bias của từng trục được xác định bởi:
 $$
 \boxed{b_{a,i}=\mu_{a,i}a_{\mathrm{scale}}-a_{\mathrm{expected},i}}
 $$
+30/11/2026
+Teleoperation và ghi/hiển thị telemetry
+·	Cập nhật cửa sổ teleoperation: điều khiển bằng bàn phím và tay cầm Linux joystick, có dead-man, giới hạn ga/góc lái, nút dừng khẩn cấp và reset khi đã nhả điều khiển. Hiển thị trạng thái kết nối, tần số gửi lệnh và phản hồi PWM/trạng thái an toàn từ MCU.
+·	Bổ sung xuất đồ thị telemetry IMU từ CSV thành PNG và PDF cho gia tốc kế, con quay hồi chuyển và đồ thị tổng hợp. Đồ thị dùng lọc Butterworth thông thấp zero-phase bậc 4 ở 9 Hz, giữ khoảng trống khi dữ liệu bị gián đoạn và xử lý theo từng khối khi vẽ.
+·	Thêm script cài đặt ground station, script tạo dữ liệu IMU tổng hợp và các script hỗ trợ build/gọi kiểm tra actuator interfaces, actuator task, ground station và desktop entry.
+·	Thu thập dữ liệu IMU vào imu_data.csv và tạo imu_fft.m để khảo sát tín hiệu miền thời gian/miền tần số bằng FFT một phía; tần số lấy mẫu được suy ra từ timestamp ROS, có tùy chọn cửa sổ Hann và loại bỏ DC.
+·	Cập nhật README hướng dẫn sử dụng và ghi chú quy trình tương ứng.
 
 Phương pháp này chỉ hợp lệ đối với tư thế hiệu chuẩn đã quy định. Để xác định bias của accelerometer độc lập với tư thế đặt cảm biến, cần thực hiện hiệu chuẩn ở nhiều tư thế đã biết.
+30/11/2026
+Teleoperation và ghi/hiển thị telemetry
+·	Cập nhật cửa sổ teleoperation: điều khiển bằng bàn phím và tay cầm Linux joystick, có dead-man, giới hạn ga/góc lái, nút dừng khẩn cấp và reset khi đã nhả điều khiển. Hiển thị trạng thái kết nối, tần số gửi lệnh và phản hồi PWM/trạng thái an toàn từ MCU.
+·	Bổ sung xuất đồ thị telemetry IMU từ CSV thành PNG và PDF cho gia tốc kế, con quay hồi chuyển và đồ thị tổng hợp. Đồ thị dùng lọc Butterworth thông thấp zero-phase bậc 4 ở 9 Hz, giữ khoảng trống khi dữ liệu bị gián đoạn và xử lý theo từng khối khi vẽ.
+·	Thêm script cài đặt ground station, script tạo dữ liệu IMU tổng hợp và các script hỗ trợ build/gọi kiểm tra actuator interfaces, actuator task, ground station và desktop entry.
+·	Thu thập dữ liệu IMU vào imu_data.csv và tạo imu_fft.m để khảo sát tín hiệu miền thời gian/miền tần số bằng FFT một phía; tần số lấy mẫu được suy ra từ timestamp ROS, có tùy chọn cửa sổ Hann và loại bỏ DC.
+·	Cập nhật README hướng dẫn sử dụng và ghi chú quy trình tương ứng.
 
 ### 4. Hiệu chỉnh dữ liệu trong quá trình vận hành
 
@@ -239,6 +253,14 @@ $$
 \boxed{\mathbf a_{\mathrm{corrected}}=
 \mathbf a_m-\hat{\mathbf b}_{a,0}}
 $$
+30/11/2026
+Teleoperation và ghi/hiển thị telemetry
+·	Cập nhật cửa sổ teleoperation: điều khiển bằng bàn phím và tay cầm Linux joystick, có dead-man, giới hạn ga/góc lái, nút dừng khẩn cấp và reset khi đã nhả điều khiển. Hiển thị trạng thái kết nối, tần số gửi lệnh và phản hồi PWM/trạng thái an toàn từ MCU.
+·	Bổ sung xuất đồ thị telemetry IMU từ CSV thành PNG và PDF cho gia tốc kế, con quay hồi chuyển và đồ thị tổng hợp. Đồ thị dùng lọc Butterworth thông thấp zero-phase bậc 4 ở 9 Hz, giữ khoảng trống khi dữ liệu bị gián đoạn và xử lý theo từng khối khi vẽ.
+·	Thêm script cài đặt ground station, script tạo dữ liệu IMU tổng hợp và các script hỗ trợ build/gọi kiểm tra actuator interfaces, actuator task, ground station và desktop entry.
+·	Thu thập dữ liệu IMU vào imu_data.csv và tạo imu_fft.m để khảo sát tín hiệu miền thời gian/miền tần số bằng FFT một phía; tần số lấy mẫu được suy ra từ timestamp ROS, có tùy chọn cửa sổ Hann và loại bỏ DC.
+·	Cập nhật README hướng dẫn sử dụng và ghi chú quy trình tương ứng.
+
 
 Hàm `IMU_getCalibration()` cung cấp các giá trị bias và độ lệch chuẩn mẫu đã tính toán trong quá trình hiệu chuẩn.
 
