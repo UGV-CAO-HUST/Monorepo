@@ -1,0 +1,21 @@
+\section{Display, experiments and verification}
+A dedicated thread spins an \texttt{rclpy} executor. The callback converts a ROS message into an immutable record. A lock protects the bounded 12,000-record deque, last record, lifetime count and rolling arrival history. The Qt event loop requests snapshots at the display cadence. All plot and widget updates execute in the GUI thread. The main window accepts a list of panels; the IMU panel receives only a telemetry buffer.
+
+A snapshot limits the plot to 1--60 seconds of reception time (10 seconds initially). Both plots use red X, green Y and blue Z traces with independent automatic vertical scaling. Gaps of at least 0.5 seconds break the curves. Pause holds the displayed measurements while reception and diagnostics continue. Clear discards plotted samples. Closing the window or receiving a termination signal stops the executor and joins its thread before releasing the node and ROS context.
+
+Before the first sample the panel waits for data. Reception silence of 0.5 seconds marks a stream stale and silence of 2 seconds marks it disconnected. Fresh samples restore the receiving state. Active numeric displays clear when stale. Rate is the reciprocal of the mean inter-arrival interval. Jitter is the population standard deviation of those intervals over the most recent two seconds, bounded by 256 arrivals. A long gap starts a new interval series. These diagnostics measure delivery at the subscriber and cannot identify packet loss.
+
+\subsection{Recording and test evidence}
+The recording control starts a session on the subscriber's monotonic reception clock. The callback queues the six SI values, original ROS timestamp, local wall-clock reception timestamp and frame. A worker writes numbered CSV rows incrementally and accumulates interval statistics. It records frame changes and reception silences in the session metadata. Pausing or clearing the live display has no effect on this path. If the disk writer fails or its bounded queue fills, the interface reports an incomplete recording.
+
+Stopping the session fixes the end time. After the writer drains the queue, a separate Matplotlib process reads the CSV in chunks and exports accelerometer, gyroscope and combined plots as PNG and PDF. All three cover the elapsed time between Start and Stop and break traces at the same reception gap threshold as the live display. The desktop waits for session finalization on shutdown. The default output directory is \verb|~/ugv_ground_station/logs| and the \verb|--log-dir| option selects another location.
+
+Rosbag2 records the standard IMU topic, retaining its acquisition timestamps. Replaying the bag uses the same subscriber and plots. Host reception time determines playback display speed. Leave the optional live measurement-age calculation disabled for replay. The separate synthetic publisher uses a test topic and a distinct frame. The GUI identifies that frame even during replay.
+
+The firmware and Jazzy packages were built, and automated software tests exercised DDS, all six channels, interruption, recovery, bounded storage, shutdown and synthetic bag replay. The SBC launch was exercised with a serial pseudo-terminal and an explicitly supplied test transform. The sensor wiring and calibration algorithm come from the repository. The USB routing comes from the seller's schematic. Mount dimensions, actual board revision, clock alignment, wireless reachability, physical sensor readings and sustained ten-minute delivery remain bench checks. The README supplies the acceptance procedure.
+
+\medskip
+\noindent References: \href{https://hshop.vn/mach-phat-trien-vi-dieu-khien-stm32h750vbt6-arm-cortex-m7}{Hshop board and schematic},
+\href{https://github.com/micro-ROS/micro_ros_arduino/tree/v2.0.8-jazzy}{micro-ROS Jazzy release},
+\href{https://github.com/hathach/tinyusb/tree/0.18.0}{TinyUSB 0.18.0},
+\href{https://github.com/ros2/common_interfaces/blob/jazzy/sensor_msgs/msg/Imu.msg}{Jazzy Imu interface}.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=UGV Ground Station
+Comment=UGV telemetry and teleoperation (keyboard / gamepad)
+Exec=AppRun %U
+Icon=ugv-ground-station
+Terminal=false
+Categories=Utility;
+StartupWMClass=UGV Ground Station

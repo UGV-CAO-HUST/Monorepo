@@ -1,0 +1,9 @@
+teleop_controller:
+  ros__parameters:
+    forward_limit: 1.0
+    reverse_limit: 1.0
+    steering_limit: 1.0
+    throttle_slew: 0.50
+    steering_slew: 2.0
+    watchdog_ms: 200
+    forward_hz: 50

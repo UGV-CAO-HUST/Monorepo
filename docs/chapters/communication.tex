@@ -1,0 +1,14 @@
+\section{Communication and synchronization}
+The Hshop schematic identifies PA11 and PA12 as the USB data pair. The STM32 uses the full-speed USB peripheral, an HSI48 clock synchronized to USB frames, and a CDC ACM interface. A Linux serial Agent consumes the standard XRCE byte framing. CDC line coding defaults to 921600 baud. The USB bus schedules bulk transfers independently of line coding.
+
+A Jazzy serialization of the production message occupies 324 bytes. At 50 Hz that is 16.2 kB/s before framing. A planning allowance of 400 bytes per frame doubled for byte escaping gives 40 kB/s. This fits below 92.16 kB/s on an equivalent 921600-baud 8N1 UART. The custom transport MTU is 512 bytes before framing. These calculations establish a bandwidth budget. Sustained rate and jitter require a measurement on the physical link.
+
+\subsection{ROS interface}
+The publisher in \texttt{/ugv\_imu} advertises \texttt{/imu/data\_raw} as \texttt{sensor\_msgs/msg/Imu}. The header carries acquisition time and \texttt{imu\_link}. Both three-component vectors are calibrated. Orientation covariance begins with $-1$ to signal an unavailable estimate. Acceleration and angular velocity covariance are all zeros, the ROS convention for unknown covariance. The two endpoints request keep-last history of depth five, best-effort reliability and volatile durability. There is no sequence number in this interface.
+
+\subsection{Time and session lifecycle}
+The publisher pings for an Agent, creates entities, synchronizes its time with the Agent, and periodically repeats synchronization. A synchronized epoch reading and its local 1 ms tick form an anchor. The signed tick difference from the anchor maps each acquisition to seconds and nanoseconds, including samples acquired just before resynchronization. Time resolution is one scheduler tick. Each timestamp represents completion of the two SPI reads; the accelerometer and gyroscope have independent sampling clocks.
+
+A failed sync, ping or publication exits the session, finalizes initialized entities and leads to another connection attempt. Acquisition continues independently. No sample leaves the MCU during an unsynchronized session. The Agent exposes the MCU participant directly to DDS in the configured domain. Radio discovery depends on the LAN allowing the selected middleware's traffic.
+
+The desktop uses monotonic reception times for plots, arrival intervals and stream timeouts. Measurement age additionally requires system-clock alignment between the Agent and desktop. After the operator confirms alignment, the subscriber computes reception epoch minus acquisition epoch and adds elapsed monotonic time at display. Zero stamps, negative transit, simulation time and an unconfirmed clock setting suppress this estimate. Clock alignment uncertainty contributes directly to its error.
