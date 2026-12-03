@@ -17,6 +17,10 @@ static float target_throttle, target_steering;
 static TickType_t received, lifetime, neutral_since;
 static int last_direction;
 static bool enabled, force_neutral = true;
+/* Reverse engagement (ESC_REVERSE_DOUBLE_TAP): 0 idle, 1 brake pulse, 2 neutral hold. */
+static int engage_phase;
+static TickType_t engage_since;
+static bool reverse_engaged = !ESC_REVERSE_DOUBLE_TAP;
 
 static void disable(void)
 {
@@ -94,17 +98,38 @@ static void actuator_task(void *unused)
             state.watchdog = true;
             disable();
         }
+        uint16_t engage_pulse = 0;
         if (force_neutral || !enabled || now - boot < pdMS_TO_TICKS(ESC_ARM_MS)) {
             state.throttle = state.steering = 0;
             state.armed = false;
             force_neutral = false;
+            engage_phase = 0;
         } else {
             state.armed = true;
             int direction = (target_throttle > 0) - (target_throttle < 0);
             bool reversing = direction && last_direction && direction != last_direction;
             float target = reversing ? 0 : target_throttle;
+            if (direction >= 0) engage_phase = 0;              /* request withdrawn */
+            if (target < 0 && !reverse_engaged && state.throttle == 0) {
+                /* Fwd/Brake/Rev ESC: brake pulse, neutral, then reverse is accepted. */
+                if (engage_phase == 0) {
+                    engage_phase = 1;
+                    engage_since = now;
+                } else if (engage_phase == 1 && now - engage_since >= pdMS_TO_TICKS(ESC_BRAKE_MS)) {
+                    engage_phase = 2;
+                    engage_since = now;
+                } else if (engage_phase == 2 && now - engage_since >= pdMS_TO_TICKS(ESC_REVERSE_NEUTRAL_MS)) {
+                    engage_phase = 0;
+                    reverse_engaged = true;
+                }
+                if (!reverse_engaged) {
+                    target = 0;
+                    if (engage_phase == 1) engage_pulse = ESC_BRAKE_PWM_US;
+                }
+            }
             state.throttle = slew(state.throttle, target, ACTUATOR_THROTTLE_SLEW);
             state.steering = slew(state.steering, target_steering, ACTUATOR_STEERING_SLEW);
+            if (state.throttle > 0) reverse_engaged = !ESC_REVERSE_DOUBLE_TAP;
         }
         if (state.throttle != 0) {
             last_direction = state.throttle > 0 ? 1 : -1;
@@ -114,6 +139,7 @@ static void actuator_task(void *unused)
             last_direction = 0;
         }
         state.esc_us = pulse(state.throttle, ESC_NEUTRAL_PWM_US, ESC_MAX_FORWARD_PWM_US, ESC_MAX_REVERSE_PWM_US);
+        if (engage_pulse) state.esc_us = engage_pulse;
         state.servo_us = pulse(state.steering, SERVO_CENTER_PWM_US, SERVO_MAX_LEFT_PWM_US, SERVO_MAX_RIGHT_PWM_US);
         actuator_pwm_write(state.esc_us, state.servo_us);
         taskEXIT_CRITICAL();

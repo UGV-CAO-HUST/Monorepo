@@ -40,7 +40,6 @@ bool usb_serial_start(void)
     USB_OTG_FS->GCCFG &= ~USB_OTG_GCCFG_VBDEN;
     USB_OTG_FS->GOTGCTL |= USB_OTG_GOTGCTL_BVALOEN | USB_OTG_GOTGCTL_BVALOVAL;
     HAL_NVIC_SetPriority(OTG_FS_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY, 0);
-    HAL_NVIC_EnableIRQ(OTG_FS_IRQn);
     return tud_init(0) && xTaskCreate(usb_task, "USB", 768, NULL, 4, NULL) == pdPASS;
 }
 

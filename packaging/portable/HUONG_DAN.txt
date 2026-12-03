@@ -1,0 +1,67 @@
+UGV GROUND STATION - BAN PORTABLE (WINDOWS .zip / LINUX .AppImage)
+=================================================================
+
+KHONG can cai ROS 2, KHONG can cai Python.
+  - Windows 10 (1809 tro len) / Windows 11, 64-bit : UGV_Ground_Station_win64.zip
+  - Linux x86_64, glibc >= 2.34 (Ubuntu 22.04+, Debian 12+, Fedora 35+, Mint 21+):
+    UGV_Ground_Station-x86_64.AppImage
+
+1. CHAY CHUONG TRINH
+   Windows
+   - Giai nen TOAN BO file zip vao mot thu muc bat ky (co the chep ca thu muc sang USB).
+   - Nhay dup "UGV Ground Station.exe".
+   - Lan dau chay, Windows Firewall hoi quyen mang: chon "Private networks", bam Allow.
+     (Lo bam Cancel: Windows Security > Firewall > Allow an app... > them
+      runtime\pythonw.exe trong thu muc nay, tick Private.)
+   - SmartScreen canh bao: bam "More info" > "Run anyway".
+   Linux
+   - chmod +x UGV_Ground_Station-x86_64.AppImage   roi nhay dup hoac chay ./UGV_Ground_Station-x86_64.AppImage
+   - AppImage can goi "fuse3" (co san tren Ubuntu/Fedora desktop, KHONG can libfuse2). Neu bao loi FUSE:
+     sudo apt install fuse3   hoac chay khong can FUSE:  ./UGV_Ground_Station-x86_64.AppImage --appimage-extract-and-run
+   - Tuong lua (ufw) dang bat thi mo mang LAN cho DDS, vd: sudo ufw allow from 192.168.1.0/24
+
+2. CAU HINH - file ground_station.ini
+   Windows : nam canh file .exe.
+   Linux   : ~/.config/ugv-ground-station/ground_station.ini (tu tao lan chay dau),
+             hoac dat mot file ground_station.ini CANH file .AppImage (uu tien file nay).
+   - domain_id : phai trung ROS_DOMAIN_ID tren SBC (mac dinh 0).
+   - interface : de trong la tu chon. May co nhieu card mang (Wi-Fi + LAN + VPN, Docker) thi ghi
+                 dia chi IP cua may tinh tren mang chung voi xe, vd 192.168.1.20.
+   - peers     : dia chi IP cua SBC. Chi can khi mang chan multicast (Wi-Fi cong ty,
+                 router bat "client/AP isolation"). Vd: peers = 192.168.1.50
+   - log_dir   : noi luu ban ghi; mac dinh <thu muc nguoi dung>/ugv_ground_station/logs
+   - gamepad   : true/false.  gamepad_throttle : triggers (RT/LT) hoac stick (can trai).
+
+3. LAI XE BANG TAY CAM
+   Windows: tay cam XInput (Xbox 360/One/Series, va cac tay cam o che do X-input).
+   Linux  : Xbox (USB/Bluetooth), PlayStation va da so tay cam khac. Tay cam duoc nhan
+            tu dong khi cam vao. Neu bao "access denied": sudo usermod -aG input $USER, dang nhap lai.
+   Mo cua so Teleoperation (cua so nay phai dang duoc chon - giong ban phim):
+     START (Menu)  : bat / tat Enable teleoperation (khi xe da san sang, nut tha ra)
+     RB  (giu)     : dead-man. Tha RB -> lenh ve 0 ngay.
+     RT / LT       : ga tien / lui (che do "stick": can trai len / xuong)
+     Can trai <->  : danh lai
+     B             : DUNG KHAN CAP - co tac dung ca khi cua so khong duoc chon
+     BACK (View)   : reset stop (sau khi MCU bao STOP latched, tha het nut/can)
+   An toan: sau khi bam RB, phai tha co RT/LT va can trai ve giua mot lan thi lenh moi co hieu luc.
+   Rut tay cam, chuyen sang cua so khac, thu nho cua so -> gui lenh dung va tat Enable.
+   Thanh truot Throttle limit / Steering limit gioi han ca ban phim lan tay cam.
+   Luon co cong tac ngat nguon dong co doc lap tren xe.
+
+4. PHIA XE (SBC) - giu nguyen nhu README
+   export ROS_DOMAIN_ID=0
+   export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+   unset ROS_LOCALHOST_ONLY
+   ros2 launch ugv_bringup telemetry.launch.py ...   (va rover.launch.py khi lai xe)
+
+5. KHI KHONG THAY DU LIEU / LOI
+   - Kiem tra domain_id, firewall, cung mang; thu ghi "peers" (IP SBC) va "interface" (IP may tinh).
+   - Windows: chay "UGV Ground Station (debug console).exe" de xem thong bao.
+     Linux: chay AppImage tu terminal.
+   - Loi khoi dong ghi o <thu muc nguoi dung>/ugv_ground_station/error.log
+   - Kiem tra goi chuong trinh: them tham so --self-test, phai in "SELF-TEST OK".
+
+Ghi chu ky thuat: chuong trinh dung Cyclone DDS noi chuyen truc tiep voi ROS 2 Jazzy
+(rt/imu/data_raw, rt/teleop/cmd, rt/actuators/status), tuong thich Fast DDS lan Cyclone DDS
+tren SBC. Sua file .msg trong ugv_interfaces thi phai sua tuong ung
+ugv_ground_station/dds/ros_types.py.

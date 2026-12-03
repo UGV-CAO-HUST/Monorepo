@@ -1,28 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-ros_setup=${UGV_ROS_SETUP:-/opt/ros/jazzy/setup.bash}
-if [[ ! -r "$ros_setup" ]]; then
-    echo "ROS setup not found: $ros_setup" >&2
-    echo "Install ROS 2 Jazzy first, or set UGV_ROS_SETUP to its setup.bash." >&2
-    exit 1
-fi
-
-# Install the desktop build/runtime dependencies, including generators needed by
-# ugv_interfaces. Set UGV_SKIP_APT=1 only when managing dependencies elsewhere.
-if [[ ${UGV_SKIP_APT:-0} != 1 ]]; then
-    if ! command -v apt-get >/dev/null; then
-        echo "apt-get is required for dependency installation; set UGV_SKIP_APT=1 to skip." >&2
-        exit 1
-    fi
-    sudo apt-get update
-    sudo apt-get install -y \
-        python3-venv python3-colcon-common-extensions python3-scipy \
-        ros-jazzy-rosidl-default-generators ros-jazzy-rosidl-default-runtime \
-        ros-jazzy-std-msgs ros-jazzy-sensor-msgs
-fi
-
-source "$ros_setup"
+source "${UGV_ROS_SETUP:-/opt/ros/jazzy/setup.bash}"
 if [[ ! -x "$root/.venv/bin/python" ]]; then
     /usr/bin/python3 -m venv --system-site-packages "$root/.venv"
 fi

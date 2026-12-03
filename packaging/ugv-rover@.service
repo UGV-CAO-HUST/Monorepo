@@ -1,0 +1,16 @@
+[Unit]
+Description=UGV onboard ROS 2 bringup (%i)
+After=network.target
+
+[Service]
+User=%i
+Environment=ROS_DOMAIN_ID=0 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+EnvironmentFile=/etc/ugv-rover/%i.conf
+ExecStart=/bin/bash -ec 'source /opt/ros/jazzy/setup.bash && source "$${UGV_AGENT_WS}/install/local_setup.bash" && source "$${UGV_ROS_WS}/install/local_setup.bash" && exec ros2 launch ugv_bringup rover.launch.py device:="$${UGV_SERIAL_DEVICE}"'
+Restart=always
+RestartSec=5s
+KillMode=mixed
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

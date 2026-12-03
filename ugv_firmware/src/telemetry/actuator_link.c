@@ -21,11 +21,11 @@ static void receive(const void *data)
     const ugv_interfaces__msg__ActuatorCommand *m = data;
     int64_t stamp = (int64_t)m->stamp.sec * 1000000000 + m->stamp.nanosec;
     int64_t age = rmw_uros_epoch_nanos() - stamp;
-    int64_t remaining = (int64_t)ACTUATOR_WATCHDOG_MS * 1000000 - age;
-    bool fresh = stamp > last_stamp && age >= 0 && remaining >= 1000000;
+    const int64_t tolerance_ns = (int64_t)ACTUATOR_COMMAND_STAMP_TOLERANCE_MS * 1000000;
+    bool fresh = stamp > last_stamp && age >= -tolerance_ns && age <= tolerance_ns;
     if (fresh) last_stamp = stamp;
     rover_submit(m->throttle, m->steering, m->enabled, m->emergency_stop, m->reset_stop,
-                 fresh, fresh ? pdMS_TO_TICKS(remaining / 1000000) : 0);
+                 fresh, pdMS_TO_TICKS(ACTUATOR_WATCHDOG_MS));
 }
 
 bool actuator_link_start(rcl_node_t *node, rclc_support_t *support)

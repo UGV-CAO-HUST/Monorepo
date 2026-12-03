@@ -72,6 +72,13 @@ void vTaskDelayUntil(TickType_t *wake, TickType_t step)
     case 430:
         neutral();
         assert(state.watchdog); /* Invalid value. */
+        break;
+    case 2600:
+        if (ACTUATOR_CALIBRATED) {
+            assert(state.armed);
+            assert(esc == ESC_MAX_FORWARD_PWM_US);
+            assert(servo == SERVO_MAX_RIGHT_PWM_US);
+        }
         exit(0);
     }
     *wake += step;
@@ -82,6 +89,8 @@ void vTaskDelayUntil(TickType_t *wake, TickType_t step)
     if (tick == 370) submit(0,0,true,false,true);
     if (tick == 390) submit(0,0,false,false,true);
     if (tick == 420) submit(NAN,0,true,false,false);
+    if (tick == 440) submit(0,0,true,false,false);
+    if (tick >= 450) submit(1,-1,true,false,false);
 }
 
 int main(void)
